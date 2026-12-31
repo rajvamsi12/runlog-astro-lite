@@ -1,6 +1,6 @@
 ---
 title: Real2Sim - teaching a car to drive like Gwalior traffic
-summary: Indian traffic doesn't follow lanes, and simulators aren't built for it. I replay real drone recordings of a busy Gwalior junction inside the CARLA simulator, then train an AI driver on them that sees only its own camera and LiDAR.
+summary: Indian traffic doesn't follow lanes, and simulators aren't built for it. I replay real drone recordings of a busy Gwalior junction inside the CARLA simulator, then train an AI driver on them that drives from its own camera and LiDAR.
 period: Dec 2025 - now
 where: M.Tech thesis, ABV-IIITM Gwalior
 order: 1
@@ -9,7 +9,7 @@ cover: /projects/real2sim/drone-vs-carla-rhd.jpg
 facts:
   - ['Collision-free scenarios', '1,191 + 10,854']
   - ['Training samples', '433,778']
-  - ['Ego collisions with TTC', '31.0% -> 1.4%']
+  - ['Ego collisions with TTC', '37.9% -> 1.1%']
   - ['Paper', 'WAFR 2026, first author']
   - ['Advisor', 'Dr. Rahul Kala']
 ---
@@ -32,7 +32,7 @@ Record real traffic from a drone, track every vehicle, and replay those exact tr
 1. **Map the real junction onto a CARLA map.** I split the junction into 6 regions (each approach road) plus the center, and calibrated each region separately onto Town10HD. A corrected mapping mirrors left-hand traffic onto CARLA's right-hand lanes: 98.2% of moving steps now go with the CARLA lane, up from 3.9%.
 2. **Spawn matching vehicles.** Each real vehicle gets a CARLA blueprint of similar size, placed aligned with the road.
 3. **Replay with physics.** A time-synchronized PID controller drives each vehicle along its real path. Tracking error dropped from 5.9 m to under 0.3 m.
-4. **Throw out bad data.** Drone tracking has glitches - speed jumps, heading flips, drift. A filter drops those scenarios, and an offline predictor flags the ones that would collide before CARLA ever runs them.
+4. **Throw out bad data.** Drone tracking has glitches - speed jumps, heading flips, drift. A filter drops those scenarios, and an offline geometric check flags the ones that would collide before CARLA ever runs them. On 45 random scenarios it caught all 20 that failed.
 5. **Make recovery examples.** Copies of each scenario add scene noise, shift the ego car off its path, or change its speed, so the driver also learns how to get back on track.
 
 <Figure src="/projects/real2sim/real_world_6_regions.jpg" alt="Drone view of the Gwalior junction with 6 colored regions" caption="The real junction from the drone, split into 6 calibrated regions and a center." />
@@ -47,28 +47,41 @@ Record real traffic from a drone, track every vehicle, and replay those exact tr
 
 ## Part 2: an AI driver that learns from it
 
-The driver sees what a real car would: three recent front-camera frames, three LiDAR sweeps, its own speed and steering, and a route command. Camera features come from SegFormer and LiDAR features from PointPillars. A GRU decoder predicts the next 2.5 seconds of waypoints as corrections to a constant-velocity guess. I pick the checkpoint by how it drives in closed loop, not by its offline error.
+The driver sees what a real car would: three recent front-camera frames, three LiDAR sweeps, its own speed and steering, and a route command. The current version also gets the gap and closing speed to the vehicle ahead. For now that comes from the simulator, not from a detector. Camera features come from SegFormer-B0 and LiDAR features from PointPillars. A GRU decoder predicts the next 2.5 seconds of waypoints as corrections to a constant-velocity guess. I pick the checkpoint by how it drives in closed loop, not by its offline error.
 
-<Figure video="/projects/real2sim/ai-driver-00307.mp4" poster="/projects/real2sim/ai-driver-00307.jpg" caption="One test scenario (overtaking right), 8 s. Left: the real drone footage. Middle: the recorded driver replayed in CARLA. Right: my AI driver controls the ego car (green), with the TTC safety layer on every vehicle." />
+<Figure video="/projects/real2sim/ai-driver-00307.mp4" poster="/projects/real2sim/ai-driver-00307.jpg" caption="One test scenario (overtaking right), 8 s. Left: the real drone footage. Middle: the recorded driver replayed in CARLA. Right: my AI driver controls the ego car (green), with the TTC safety layer on every vehicle. This clip shows an earlier version of the driver, without the vehicle-ahead input." />
 
 ## Results
 
-I test every driver in closed loop on 114 test scenarios it has never seen, 10 runs each. "Behaviour kept" checks whether the ego still does what the real driver did - passes the same car on the same side, or keeps the same gap. A TTC (time-to-collision) safety layer brakes when a crash is predicted within 0.7 s.
+I test every driver in closed loop on 119 test scenarios it has never seen, 10 runs each. The other vehicles follow their recorded paths. "Kept and safe" means the ego did what the real driver did - passed the same vehicle on the same side, or kept a similar gap - without a collision. It can be checked on 60 of the 119 scenarios; in most of the rest the recorded car barely moves.
 
-| Driver | Ego collisions | Behaviour kept |
+A TTC (time-to-collision) safety layer runs on every vehicle. It slows a vehicle down first, and brakes hard only when a crash is about to happen.
+
+| Driver | Ego collisions | Kept and safe |
 | --- | --- | --- |
-| Recorded driver (replayed) | 2.5% | 100% |
-| AI driver alone | 31.0% | 58.4% |
-| **AI driver + TTC** | **1.4%** | **62.0%** |
-| Constant velocity + TTC | 1.2% | 61.8% |
-| IDM car-following model | 25.6% | 74.6% |
-| CARLA Autopilot (recorded path and speed) | 9.1% | 68.8% |
+| Recorded driver (replayed) | 2.5% | 98.5% |
+| AI driver alone | 37.9% | 37.2% |
+| **AI driver + TTC** | **1.1%** | **66.2%** |
+| AI driver + TTC, without the vehicle-ahead input | 2.0% | 58.3% |
+| Constant velocity + TTC | 1.3% | 60.3% |
+| IDM car-following model | 25.7% | 63.0% |
+| IDM + TTC | 8.0% | 66.0% |
+| CARLA Autopilot (recorded path and speed) | 8.7% | 59.3% |
 
-What this shows, honestly: the safety layer removes almost all crashes, but the AI driver with it does about as well as a simple constant-velocity driver with the same layer. A probe where the real driver drives and the model only predicts explains why - when the real driver slows down, the model predicts only 5.5% of that slow-down. It has learned to keep going, not to brake.
+What this shows, honestly:
+
+- **The safety layer does most of the safety work.** Without it, the AI driver isn't usable.
+- **With it, the AI driver has the fewest collisions.** On kept and safe it ties with IDM + TTC, but IDM is given the real driver's path and mine isn't.
+- **It is good at following, not at overtaking.** It keeps 72% of the following scenarios, against 65% for IDM + TTC. On overtakes, IDM does better.
+- **It is cautious.** It covers less distance than the real driver and keeps a longer gap.
+
+An earlier version without the vehicle-ahead input showed why braking is hard to learn. When the real driver slowed down, that model predicted only 5.5% of the slow-down. It had learned to keep going, not to brake.
 
 ## What's next
 
-DAgger-style data, where the model drives and the expert's correction is recorded, to teach braking and recovery. This work is also the basis of my first-author paper submitted to WAFR 2026.
+DAgger: the model drives, and the expert's correction is recorded, to teach braking and recovery. I collected a first round of 12,903 samples. Training on those alone made the driver worse. Mixing them with the original data scored 70.0% kept and safe against 65.0% in a single run, which is still within run-to-run noise, so it needs repeat runs before I count it.
+
+This work is also the basis of my first-author paper submitted to WAFR 2026.
 
 ## Where it started
 

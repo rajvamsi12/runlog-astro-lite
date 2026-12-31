@@ -7,22 +7,22 @@ import { site } from '../data/site';
 const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 
 const glance = [
-  ['Now', 'Research intern, University of Virginia'],
-  ['Thesis', 'Real2Sim trajectory style transfer in CARLA'],
+  ['Now', 'M.Tech thesis: Real2Sim trajectory style transfer in CARLA'],
+  ['Before', 'Research intern, University of Virginia'],
   ['Interests', 'Safe control, imitation learning, autonomous driving'],
   ['Looking for', 'PhD positions, Fall 2027'],
 ];
 
 const experience = [
   {
-    when: 'May 2026 - now',
+    when: 'May 2026 - Oct 2026',
     title: 'Research Intern, University of Virginia',
     project: 'Neural ICBFs for agile collision avoidance (L4DC 2027, first author), mentored by Dr. Rohan Chandra',
     link: 'https://github.com/rajvamsi12/agile-nicbf',
     page: '/projects/neural-icbf',
     points: [
-      'Re-implemented the Neural ICBF safety filter from scratch: Neural ODE dynamics, an imitation-learned policy, learned barriers and a QP with input constraints.',
-      'Forward-invariance-aware labeling cut closed-loop input-constraint violations from 0.80% to 0.00%.',
+      'Built a fully learned Neural ICBF safety filter: Neural ODE dynamics, an imitation-learned policy, learned barriers and a QP with hard input limits.',
+      'Trained the barriers on viability labels: 2.60% of states that look safe are already unavoidable crashes, and the share grows 13 times with speed.',
       'On an F1TENTH racing model at 4 m/s, cut unsafe runs on held-out layouts from 12/200 to 0/200 with unchanged success.',
     ],
   },
@@ -34,8 +34,8 @@ const experience = [
     page: '/projects/real2sim',
     points: [
       'Mapped drone-tracked Gwalior traffic into CARLA Town10HD: 1,191 collision-free scenarios, 10,854 recovery copies and 433,778 camera + LiDAR samples.',
-      'Trained a sensor-only imitation-learning driver and benchmarked it against IDM, CARLA Autopilot and constant velocity over 10 runs.',
-      'A TTC safety layer cut ego collisions from 31.0% to 1.4%; a probe showed the policy hasn\'t learned to brake yet.',
+      'Trained a camera + LiDAR imitation-learning driver and benchmarked it against IDM, CARLA Autopilot and constant velocity on 119 test scenarios, 10 runs each.',
+      'A TTC safety layer cut ego collisions from 37.9% to 1.1%. The driver is good at following, but still weaker than IDM at overtaking.',
     ],
   },
   {
@@ -60,7 +60,7 @@ const papers = [
 
 const honors = [
   ['2025', 'Best B.Tech project of the year'],
-  ['2025', 'GATE Computer Science, AIR 2000 (top 1%)'],
+  ['2025', 'GATE Computer Science, AIR 2313 (top 1%)'],
   ['2022', 'JEE Main, 99th percentile'],
 ];
 ---
@@ -73,7 +73,7 @@ const honors = [
       <div>
         <p class="label"><b>[00]</b> about</p>
         <h1 class="mt-5 text-[clamp(38px,5vw,60px)] leading-[1.02] font-bold tracking-[-0.045em] text-ink">Dasari Raj Vamsi</h1>
-        <p class="mt-6 max-w-[56ch] text-[15px] leading-[1.7] text-steel">I'm an Integrated B.Tech + M.Tech student at ABV-IIITM Gwalior and a research intern at the University of Virginia. I work on making autonomous systems behave safely in situations they weren't trained for, mostly by combining learning-based control with control barrier functions and testing it in simulation.</p>
+        <p class="mt-6 max-w-[56ch] text-[15px] leading-[1.7] text-steel">I'm an Integrated B.Tech + M.Tech student at ABV-IIITM Gwalior and was a research intern at the University of Virginia. I work on making autonomous systems behave safely in situations they weren't trained for, mostly by combining learning-based control with control barrier functions and testing it in simulation.</p>
         <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
           <a href={`mailto:${site.email}`} class="btn btn-primary max-md:w-full">Email me</a>
           <a href={site.cta.href} class="btn btn-ghost max-md:w-full">CV</a>
@@ -177,7 +177,7 @@ const honors = [
           <span class="text-[17px] font-bold tracking-[-0.015em] text-ink">ABV-IIITM Gwalior</span>
           <span class="text-[13px] text-smoke tabular-nums">2022 - 2027</span>
         </p>
-        <p class="mt-1.5 text-[14px] text-steel">Integrated B.Tech + M.Tech, Information Technology. CGPA 8.73/10.</p>
+        <p class="mt-1.5 text-[14px] text-steel">Integrated B.Tech + M.Tech, Information Technology. CGPA 8.84/10.</p>
         <ul class="mt-8 border-t border-rule">
           {honors.map(([y, t]) => (
             <li class="grid grid-cols-[60px_1fr] gap-4 py-3.5 border-b border-rule text-[14px]">

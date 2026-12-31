@@ -1,7 +1,7 @@
 ---
 title: Neural ICBF - a learned safety filter for agile collision avoidance
-summary: Safety guarantees in control usually assume you know the system's exact equations. I re-implemented a safety filter that learns everything it needs from data, then extended it to a simulated F1TENTH race car weaving through obstacles.
-period: May 2026 - now
+summary: Safety guarantees in control usually assume you know the system's exact equations. I built a safety filter that learns everything it needs from data, and tested it on a simulated F1TENTH race car weaving through obstacles.
+period: May 2026 - Oct 2026
 where: Research internship, University of Virginia · mentor Dr. Rohan Chandra
 order: 3
 repo: https://github.com/rajvamsi12/agile-nicbf
@@ -9,7 +9,7 @@ cover: /projects/neural-icbf/racing-demo.jpg
 facts:
   - ['Unsafe runs @ 4 m/s', '12 -> 0 of 200']
   - ['Filter time', '7-8 ms / step']
-  - ['Constraint violations', '0.80% -> 0.00%']
+  - ['Input limits held', '100% of episodes']
   - ['p-value', '0.0005']
   - ['Paper', 'L4DC 2027, first author']
   - ['Mentor', 'Dr. Rohan Chandra']
@@ -31,7 +31,7 @@ Neural integral control barrier functions (Neural ICBFs), introduced by Zinage, 
 The filter runs once per control step:
 
 1. **Learned dynamics.** A Neural ODE, trained on recorded trajectories, predicts how the system moves.
-2. **Learned controller.** A policy imitates an expensive optimal controller (NMPC) so it runs fast.
+2. **Learned controller.** A policy imitates an expensive planner so it runs fast.
 3. **Learned barrier.** A network trained on safe and unsafe examples scores how safe a state is.
 4. **Safety filter.** A quadratic program (QP) picks the action closest to the controller's that keeps the barrier positive and respects the car's limits.
 
@@ -39,7 +39,9 @@ The filter runs once per control step:
 
 To train the barrier you label states as safe or unsafe. My first labels just checked whether a state was inside the safe region. That was wrong: some states are inside it but already doomed, because no allowed action can stop the system from leaving.
 
-I changed the labels to check whether *some* allowed action keeps the system safe over time. This relabeled 28.95% of the training data as unsafe and brought input-constraint violations in closed loop from 0.80% to 0.00%.
+So I switched to viability labels. From each state I simulate 22 backup maneuvers through the learned dynamics, and call the state safe only if at least one of them keeps the car clear. This showed that 2.60% of the states that look safe are already unavoidable crashes, and that the share grows 13 times with speed, from 0.34% to 4.37%.
+
+The car's actuator limits are hard constraints in the QP. They held in 100% of episodes, against 53.38% for SABLAS, an earlier learned safety method.
 
 ## Racing
 
@@ -59,8 +61,8 @@ The gain is in safety, not success: the success rate is about the same as the pl
 
 ## Where it breaks, and the fix
 
-Near the grip limit the front tires saturate, and steering stops working the way a one-step filter assumes - it can even make things worse. I found this failure and built a sampling-based predictive filter that looks further ahead. At 6 m/s it reaches 90-93% success with zero unsafe runs.
+Near the grip limit the front tires saturate, and steering stops working the way a one-step filter assumes - it can even make things worse. I found this failure and, as a separate experiment, built a sampling-based predictive filter that looks further ahead. It isn't an ICBF. At 6 m/s its best versions reach 90-93% success with zero unsafe runs, over 30 layouts and with a larger planner budget.
 
 ## Paper
 
-The racing extension is my first-author paper, *Neural Integral Control Barrier Functions for Agile Collision Avoidance*, under review at L4DC 2027. I also derived a closed-form exponential bound showing how closely the integral control law tracks the imitation-learned policy.
+The racing extension is my first-author paper, *Neural Integral Control Barrier Functions for Agile Collision Avoidance*, under review at L4DC 2027. It also proves that the QP stays feasible and the input limits hold, and bounds the error against the true models.
